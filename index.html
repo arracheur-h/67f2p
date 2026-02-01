@@ -258,6 +258,81 @@
             cursor: pointer;
         }
 
+        .zone-selector {
+            margin-top: 15px;
+        }
+
+        .zone-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .zone-btn {
+            padding: 10px;
+            font-size: 0.9em;
+            background: #f0f0f0;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .zone-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #5568d3;
+        }
+
+        .detection-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .detection-zone {
+            position: absolute;
+            border: 3px dashed rgba(102, 126, 234, 0.5);
+            background: rgba(102, 126, 234, 0.1);
+            display: none;
+        }
+
+        .detection-zone.active {
+            display: block;
+        }
+
+        .motion-bar {
+            position: absolute;
+            bottom: 60px;
+            left: 20px;
+            right: 20px;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .motion-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #FFC107, #ff6b6b);
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .motion-bar-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+
         .instructions {
             background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
             color: white;
@@ -311,6 +386,10 @@
                 <video id="video" autoplay playsinline></video>
                 <canvas id="canvas"></canvas>
                 
+                <div class="detection-overlay">
+                    <div class="detection-zone" id="detectionZone"></div>
+                </div>
+                
                 <div class="overlay">
                     <div class="status-badge">
                         <div class="status-indicator" id="statusIndicator"></div>
@@ -319,7 +398,13 @@
                 </div>
                 
                 <div class="counter-big" id="counterBig">0</div>
-                <div class="motion-indicator" id="motionIndicator">🔥 Mouvement détecté !</div>
+                
+                <div class="motion-bar">
+                    <div class="motion-bar-fill" id="motionBarFill"></div>
+                    <div class="motion-bar-text" id="motionBarText">Mouvement: 0%</div>
+                </div>
+                
+                <div class="motion-indicator" id="motionIndicator">🔥 Répétition détectée !</div>
             </div>
             
             <div class="sidebar">
@@ -341,15 +426,43 @@
                 </div>
                 
                 <div class="card">
-                    <h2>⚙️ Sensibilité</h2>
+                    <h2>⚙️ Paramètres</h2>
                     <div class="sensitivity-control">
                         <label for="sensitivity">
-                            Seuil de détection: <span id="sensitivityValue">25</span>
+                            Seuil de mouvement: <span id="sensitivityValue">15</span>%
                         </label>
-                        <input type="range" id="sensitivity" min="10" max="50" value="25" oninput="updateSensitivity(this.value)">
+                        <input type="range" id="sensitivity" min="5" max="40" value="15" oninput="updateSensitivity(this.value)">
                         <small style="color: #666; display: block; margin-top: 5px;">
                             Plus bas = plus sensible
                         </small>
+                    </div>
+                    
+                    <div class="zone-selector">
+                        <label>Zone de détection:</label>
+                        <div class="zone-buttons">
+                            <button class="zone-btn active" onclick="setDetectionZone('full')">
+                                🖼️ Complète
+                            </button>
+                            <button class="zone-btn" onclick="setDetectionZone('center')">
+                                🎯 Centre
+                            </button>
+                            <button class="zone-btn" onclick="setDetectionZone('upper')">
+                                ⬆️ Haut
+                            </button>
+                            <button class="zone-btn" onclick="setDetectionZone('middle')">
+                                ➡️ Milieu
+                            </button>
+                        </div>
+                        <small style="color: #666; display: block; margin-top: 8px;">
+                            Ajustez selon votre position
+                        </small>
+                    </div>
+                    
+                    <div class="sensitivity-control">
+                        <label for="cooldown">
+                            Délai entre répétitions: <span id="cooldownValue">0.7</span>s
+                        </label>
+                        <input type="range" id="cooldown" min="3" max="20" value="7" oninput="updateCooldown(this.value)">
                     </div>
                 </div>
                 
@@ -380,11 +493,14 @@
         <div class="instructions">
             <h3>📋 Instructions :</h3>
             <ul>
-                <li>Cliquez sur "Démarrer la caméra" pour activer la détection</li>
-                <li>Placez-vous devant la caméra et faites vos répétitions</li>
-                <li>Le système détecte automatiquement vos mouvements</li>
-                <li>Ajustez la sensibilité si besoin (plus le nombre est bas, plus c'est sensible)</li>
-                <li>Faites des mouvements amples pour une meilleure détection</li>
+                <li><strong>Démarrage :</strong> Cliquez sur "Démarrer la caméra" et autorisez l'accès</li>
+                <li><strong>Position :</strong> Placez-vous devant la caméra, face visible ou non</li>
+                <li><strong>Exercice :</strong> Faites vos mouvements - une répétition = comptée à la fin du mouvement</li>
+                <li><strong>Barre verte :</strong> Montre le niveau de mouvement en temps réel</li>
+                <li><strong>Zone de détection :</strong> Choisissez "Haut" si bras en haut, "Milieu" si bras au centre, "Centre" pour focus précis</li>
+                <li><strong>Seuil :</strong> Baissez à 8-10% si ça ne détecte pas, montez à 20-25% si ça compte trop</li>
+                <li><strong>Délai :</strong> Temps minimum entre 2 répétitions (0.7s recommandé)</li>
+                <li><strong>Raccourcis :</strong> ESPACE = ajouter manuellement, C = caméra, R = reset</li>
             </ul>
         </div>
     </div>
@@ -402,10 +518,18 @@
         let stream = null;
         
         let previousFrame = null;
-        let motionThreshold = 25;
+        let motionThreshold = 15; // Pourcentage
         let isMoving = false;
+        let wasMoving = false;
         let lastMotionTime = 0;
-        let cooldownPeriod = 1000; // 1 seconde entre chaque répétition
+        let cooldownPeriod = 700; // millisecondes
+        let currentMotionLevel = 0;
+        
+        // Zones de détection
+        let detectionZone = 'full';
+        let zoneConfig = {
+            x: 0, y: 0, width: 1, height: 1
+        };
         
         updateDisplay();
         
@@ -421,8 +545,8 @@
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ 
                     video: { 
-                        width: 640, 
-                        height: 480,
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
                         facingMode: 'user'
                     } 
                 });
@@ -434,6 +558,8 @@
                     canvas.width = video.videoWidth;
                     canvas.height = video.videoHeight;
                     isDetecting = true;
+                    
+                    updateDetectionZoneDisplay();
                     
                     document.getElementById('statusIndicator').classList.add('active');
                     document.getElementById('statusText').textContent = 'Détection active';
@@ -453,11 +579,57 @@
                 stream.getTracks().forEach(track => track.stop());
             }
             isDetecting = false;
+            previousFrame = null;
             
             document.getElementById('statusIndicator').classList.remove('active');
             document.getElementById('statusText').textContent = 'Caméra désactivée';
             document.getElementById('toggleBtn').textContent = '🎥 Démarrer la caméra';
             document.getElementById('toggleBtn').classList.remove('active');
+            document.getElementById('detectionZone').classList.remove('active');
+        }
+        
+        function setDetectionZone(zone) {
+            detectionZone = zone;
+            
+            // Configuration des zones
+            switch(zone) {
+                case 'full':
+                    zoneConfig = { x: 0, y: 0, width: 1, height: 1 };
+                    break;
+                case 'center':
+                    zoneConfig = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+                    break;
+                case 'upper':
+                    zoneConfig = { x: 0.1, y: 0, width: 0.8, height: 0.5 };
+                    break;
+                case 'middle':
+                    zoneConfig = { x: 0.1, y: 0.25, width: 0.8, height: 0.5 };
+                    break;
+            }
+            
+            // Mettre à jour les boutons
+            document.querySelectorAll('.zone-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            updateDetectionZoneDisplay();
+        }
+        
+        function updateDetectionZoneDisplay() {
+            let zoneDiv = document.getElementById('detectionZone');
+            let videoContainer = document.querySelector('.video-container');
+            let rect = videoContainer.getBoundingClientRect();
+            
+            if (detectionZone === 'full') {
+                zoneDiv.classList.remove('active');
+            } else {
+                zoneDiv.classList.add('active');
+                zoneDiv.style.left = (zoneConfig.x * 100) + '%';
+                zoneDiv.style.top = (zoneConfig.y * 100) + '%';
+                zoneDiv.style.width = (zoneConfig.width * 100) + '%';
+                zoneDiv.style.height = (zoneConfig.height * 100) + '%';
+            }
         }
         
         function detectMotion() {
@@ -468,17 +640,26 @@
             
             if (previousFrame) {
                 let motionLevel = calculateMotion(currentFrame, previousFrame);
+                currentMotionLevel = motionLevel;
+                
+                // Mettre à jour la barre de mouvement
+                updateMotionBar(motionLevel);
                 
                 if (motionLevel > motionThreshold) {
-                    let now = Date.now();
-                    if (!isMoving && (now - lastMotionTime) > cooldownPeriod) {
-                        onMotionDetected();
-                        lastMotionTime = now;
-                    }
                     isMoving = true;
                 } else {
+                    // Détection sur le passage de mouvement à non-mouvement
+                    if (wasMoving && !isMoving) {
+                        let now = Date.now();
+                        if ((now - lastMotionTime) > cooldownPeriod) {
+                            onMotionDetected();
+                            lastMotionTime = now;
+                        }
+                    }
                     isMoving = false;
                 }
+                
+                wasMoving = isMoving;
             }
             
             previousFrame = currentFrame;
@@ -486,20 +667,46 @@
         }
         
         function calculateMotion(current, previous) {
-            let motionPixels = 0;
-            let totalPixels = current.data.length / 4;
+            // Calculer la zone à analyser
+            let startX = Math.floor(canvas.width * zoneConfig.x);
+            let startY = Math.floor(canvas.height * zoneConfig.y);
+            let endX = Math.floor(canvas.width * (zoneConfig.x + zoneConfig.width));
+            let endY = Math.floor(canvas.height * (zoneConfig.y + zoneConfig.height));
             
-            for (let i = 0; i < current.data.length; i += 4) {
-                let diff = Math.abs(current.data[i] - previous.data[i]) +
-                          Math.abs(current.data[i+1] - previous.data[i+1]) +
-                          Math.abs(current.data[i+2] - previous.data[i+2]);
-                
-                if (diff > 30) {
-                    motionPixels++;
+            let motionPixels = 0;
+            let totalPixels = 0;
+            let pixelThreshold = 25; // Seuil de différence par pixel
+            
+            for (let y = startY; y < endY; y++) {
+                for (let x = startX; x < endX; x++) {
+                    let i = (y * canvas.width + x) * 4;
+                    
+                    // Calculer la différence RGB
+                    let diff = Math.abs(current.data[i] - previous.data[i]) +
+                              Math.abs(current.data[i+1] - previous.data[i+1]) +
+                              Math.abs(current.data[i+2] - previous.data[i+2]);
+                    
+                    if (diff > pixelThreshold) {
+                        motionPixels++;
+                    }
+                    totalPixels++;
                 }
             }
             
             return (motionPixels / totalPixels) * 100;
+        }
+        
+        function updateMotionBar(level) {
+            let fill = document.getElementById('motionBarFill');
+            let text = document.getElementById('motionBarText');
+            
+            let percentage = Math.min(100, level * 3); // Amplifier pour la visualisation
+            fill.style.width = percentage + '%';
+            text.textContent = 'Mouvement: ' + level.toFixed(1) + '%';
+            
+            if (level > motionThreshold) {
+                text.textContent = '🔥 ' + text.textContent;
+            }
         }
         
         function onMotionDetected() {
@@ -531,6 +738,7 @@
             localStorage.setItem('totalToday', totalToday);
             updateDisplay();
             flashCounter();
+            playSound();
         }
         
         function resetCounter() {
@@ -560,7 +768,7 @@
         function showMotionIndicator() {
             let indicator = document.getElementById('motionIndicator');
             indicator.classList.add('show');
-            setTimeout(() => indicator.classList.remove('show'), 1000);
+            setTimeout(() => indicator.classList.remove('show'), 800);
         }
         
         function updateSensitivity(value) {
@@ -568,29 +776,56 @@
             document.getElementById('sensitivityValue').textContent = value;
         }
         
-        function playSound() {
-            // Créer un son simple
-            let audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            let oscillator = audioContext.createOscillator();
-            let gainNode = audioContext.createGain();
-            
-            oscillator.connect(gainNode);
-            gainNode.connect(audioContext.destination);
-            
-            oscillator.frequency.value = 800;
-            oscillator.type = 'sine';
-            
-            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
-            
-            oscillator.start(audioContext.currentTime);
-            oscillator.stop(audioContext.currentTime + 0.1);
+        function updateCooldown(value) {
+            cooldownPeriod = parseInt(value) * 100;
+            document.getElementById('cooldownValue').textContent = (value / 10).toFixed(1);
         }
+        
+        function playSound() {
+            try {
+                let audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                let oscillator = audioContext.createOscillator();
+                let gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = 880;
+                oscillator.type = 'sine';
+                
+                gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.15);
+            } catch(e) {
+                console.log('Audio not available');
+            }
+        }
+        
+        // Raccourcis clavier
+        document.addEventListener('keydown', (e) => {
+            if (e.key === ' ') {
+                e.preventDefault();
+                manualAdd();
+            } else if (e.key === 'c' || e.key === 'C') {
+                toggleDetection();
+            } else if (e.key === 'r' || e.key === 'R') {
+                resetCounter();
+            }
+        });
         
         // Nettoyage à la fermeture
         window.addEventListener('beforeunload', () => {
             if (stream) {
                 stream.getTracks().forEach(track => track.stop());
+            }
+        });
+        
+        // Redimensionnement
+        window.addEventListener('resize', () => {
+            if (isDetecting) {
+                updateDetectionZoneDisplay();
             }
         });
     </script>
