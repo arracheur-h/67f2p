@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compteur Six Seven avec Caméra 💪</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial Black', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 968px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .video-container {
+            position: relative;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        #video {
+            width: 100%;
+            height: auto;
+            display: block;
+            transform: scaleX(-1);
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .status-badge {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ff4444;
+            animation: blink 1s infinite;
+        }
+
+        .status-indicator.active {
+            background: #44ff44;
+            animation: none;
+        }
+
+        @keyframes blink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.3; }
+        }
+
+        .counter-big {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 8em;
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        }
+
+        .counter-big.flash {
+            animation: flash 0.3s ease;
+        }
+
+        @keyframes flash {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; }
+            50% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .big-number {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .control-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            padding: 15px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+
+        .btn-primary.active {
+            background: #ff6b6b;
+        }
+
+        .btn-primary.active:hover {
+            background: #ee5a52;
+        }
+
+        .btn-secondary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .btn-reset {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .btn-reset:hover {
+            background: #7f8c8d;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .sensitivity-control {
+            margin-top: 15px;
+        }
+
+        .sensitivity-control label {
+            display: block;
+            margin-bottom: 8px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+
+        .instructions {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+
+        .instructions h3 {
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+        }
+
+        .motion-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 30px;
+            border-radius: 25px;
+            font-size: 1.2em;
+            display: none;
+        }
+
+        .motion-indicator.show {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💪 Six Seven - Détection Caméra</h1>
+        
+        <div class="main-grid">
+            <div class="video-container">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas"></canvas>
+                
+                <div class="overlay">
+                    <div class="status-badge">
+                        <div class="status-indicator" id="statusIndicator"></div>
+                        <span id="statusText">Caméra désactivée</span>
+                    </div>
+                </div>
+                
+                <div class="counter-big" id="counterBig">0</div>
+                <div class="motion-indicator" id="motionIndicator">🔥 Mouvement détecté !</div>
+            </div>
+            
+            <div class="sidebar">
+                <div class="card">
+                    <h2>📊 Compteur</h2>
+                    <div class="big-number" id="counter">0</div>
+                    
+                    <div class="control-buttons">
+                        <button class="btn-primary" id="toggleBtn" onclick="toggleDetection()">
+                            🎥 Démarrer la caméra
+                        </button>
+                        <button class="btn-secondary" onclick="manualAdd()">
+                            ➕ Ajouter manuellement
+                        </button>
+                        <button class="btn-reset" onclick="resetCounter()">
+                            🔄 Réinitialiser
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h2>⚙️ Sensibilité</h2>
+                    <div class="sensitivity-control">
+                        <label for="sensitivity">
+                            Seuil de détection: <span id="sensitivityValue">25</span>
+                        </label>
+                        <input type="range" id="sensitivity" min="10" max="50" value="25" oninput="updateSensitivity(this.value)">
+                        <small style="color: #666; display: block; margin-top: 5px;">
+                            Plus bas = plus sensible
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h2>📈 Statistiques</h2>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Série actuelle</div>
+                            <div class="stat-value" id="currentSet">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Total</div>
+                            <div class="stat-value" id="totalToday">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Record</div>
+                            <div class="stat-value" id="personalRecord">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Dernière série</div>
+                            <div class="stat-value" id="lastSet">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <h3>📋 Instructions :</h3>
+            <ul>
+                <li>Cliquez sur "Démarrer la caméra" pour activer la détection</li>
+                <li>Placez-vous devant la caméra et faites vos répétitions</li>
+                <li>Le système détecte automatiquement vos mouvements</li>
+                <li>Ajustez la sensibilité si besoin (plus le nombre est bas, plus c'est sensible)</li>
+                <li>Faites des mouvements amples pour une meilleure détection</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('canvas');
+        let ctx = canvas.getContext('2d');
+        
+        let count = 0;
+        let totalToday = parseInt(localStorage.getItem('totalToday') || '0');
+        let personalRecord = parseInt(localStorage.getItem('personalRecord') || '0');
+        let lastSet = parseInt(localStorage.getItem('lastSet') || '0');
+        let isDetecting = false;
+        let stream = null;
+        
+        let previousFrame = null;
+        let motionThreshold = 25;
+        let isMoving = false;
+        let lastMotionTime = 0;
+        let cooldownPeriod = 1000; // 1 seconde entre chaque répétition
+        
+        updateDisplay();
+        
+        async function toggleDetection() {
+            if (!isDetecting) {
+                await startCamera();
+            } else {
+                stopCamera();
+            }
+        }
+        
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: 640, 
+                        height: 480,
+                        facingMode: 'user'
+                    } 
+                });
+                
+                video.srcObject = stream;
+                video.play();
+                
+                video.onloadedmetadata = () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    isDetecting = true;
+                    
+                    document.getElementById('statusIndicator').classList.add('active');
+                    document.getElementById('statusText').textContent = 'Détection active';
+                    document.getElementById('toggleBtn').textContent = '⏹️ Arrêter la caméra';
+                    document.getElementById('toggleBtn').classList.add('active');
+                    
+                    detectMotion();
+                };
+            } catch (err) {
+                alert('Erreur: Impossible d\'accéder à la caméra. Vérifiez les permissions.');
+                console.error(err);
+            }
+        }
+        
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            isDetecting = false;
+            
+            document.getElementById('statusIndicator').classList.remove('active');
+            document.getElementById('statusText').textContent = 'Caméra désactivée';
+            document.getElementById('toggleBtn').textContent = '🎥 Démarrer la caméra';
+            document.getElementById('toggleBtn').classList.remove('active');
+        }
+        
+        function detectMotion() {
+            if (!isDetecting) return;
+            
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            let currentFrame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            if (previousFrame) {
+                let motionLevel = calculateMotion(currentFrame, previousFrame);
+                
+                if (motionLevel > motionThreshold) {
+                    let now = Date.now();
+                    if (!isMoving && (now - lastMotionTime) > cooldownPeriod) {
+                        onMotionDetected();
+                        lastMotionTime = now;
+                    }
+                    isMoving = true;
+                } else {
+                    isMoving = false;
+                }
+            }
+            
+            previousFrame = currentFrame;
+            requestAnimationFrame(detectMotion);
+        }
+        
+        function calculateMotion(current, previous) {
+            let motionPixels = 0;
+            let totalPixels = current.data.length / 4;
+            
+            for (let i = 0; i < current.data.length; i += 4) {
+                let diff = Math.abs(current.data[i] - previous.data[i]) +
+                          Math.abs(current.data[i+1] - previous.data[i+1]) +
+                          Math.abs(current.data[i+2] - previous.data[i+2]);
+                
+                if (diff > 30) {
+                    motionPixels++;
+                }
+            }
+            
+            return (motionPixels / totalPixels) * 100;
+        }
+        
+        function onMotionDetected() {
+            count++;
+            totalToday++;
+            
+            if (count > personalRecord) {
+                personalRecord = count;
+                localStorage.setItem('personalRecord', personalRecord);
+            }
+            
+            localStorage.setItem('totalToday', totalToday);
+            
+            updateDisplay();
+            flashCounter();
+            showMotionIndicator();
+            playSound();
+        }
+        
+        function manualAdd() {
+            count++;
+            totalToday++;
+            
+            if (count > personalRecord) {
+                personalRecord = count;
+                localStorage.setItem('personalRecord', personalRecord);
+            }
+            
+            localStorage.setItem('totalToday', totalToday);
+            updateDisplay();
+            flashCounter();
+        }
+        
+        function resetCounter() {
+            if (confirm('Voulez-vous réinitialiser le compteur ?')) {
+                lastSet = count;
+                localStorage.setItem('lastSet', lastSet);
+                count = 0;
+                updateDisplay();
+            }
+        }
+        
+        function updateDisplay() {
+            document.getElementById('counter').textContent = count;
+            document.getElementById('counterBig').textContent = count;
+            document.getElementById('currentSet').textContent = count;
+            document.getElementById('totalToday').textContent = totalToday;
+            document.getElementById('personalRecord').textContent = personalRecord;
+            document.getElementById('lastSet').textContent = lastSet;
+        }
+        
+        function flashCounter() {
+            let counterBig = document.getElementById('counterBig');
+            counterBig.classList.add('flash');
+            setTimeout(() => counterBig.classList.remove('flash'), 300);
+        }
+        
+        function showMotionIndicator() {
+            let indicator = document.getElementById('motionIndicator');
+            indicator.classList.add('show');
+            setTimeout(() => indicator.classList.remove('show'), 1000);
+        }
+        
+        function updateSensitivity(value) {
+            motionThreshold = parseInt(value);
+            document.getElementById('sensitivityValue').textContent = value;
+        }
+        
+        function playSound() {
+            // Créer un son simple
+            let audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            let oscillator = audioContext.createOscillator();
+            let gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = 800;
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+        
+        // Nettoyage à la fermeture
+        window.addEventListener('beforeunload', () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>
